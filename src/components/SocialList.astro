@@ -1,19 +1,16 @@
 ---
-import { Icon } from "astro-icon/components";
+import Icon from "@/components/Icon.astro";
+import type { IconName } from "@/types";
 
-/** 
-	Uses https://www.astroicon.dev/getting-started/
-	Find icons via guide: https://www.astroicon.dev/guides/customization/#open-source-icon-sets
-	Only installed pack is: @iconify-json/mdi
-*/
+/** Social links use the small local icon set in src/components/Icon.astro. */
 const socialLinks: {
 	friendlyName: string;
 	isWebmention?: boolean;
 	link: string;
-	name: string;
+	name: IconName;
 }[] = [
 	{
-		friendlyName: "Github",
+		friendlyName: "GitHub",
 		link: "https://github.com/yyaf",
 		name: "mdi:github",
 	},

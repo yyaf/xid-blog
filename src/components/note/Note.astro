@@ -10,11 +10,12 @@ type Props<Tag extends HTMLTag> = Polymorphic<{ as: Tag }> & {
 
 const { as: Tag = "div", note, isPreview = false } = Astro.props;
 const { Content } = await render(note);
+const pagefindAttrs = isPreview ? {} : { "data-pagefind-body": true };
 ---
 
 <article
 	class:list={[isPreview && "bg-global-text/5 inline-grid rounded-md px-4 py-3"]}
-	data-pagefind-body={isPreview ? false : true}
+	{...pagefindAttrs}
 >
 	<Tag class="title" class:list={{ "text-base": isPreview }}>
 		{

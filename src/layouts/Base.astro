@@ -12,13 +12,14 @@ interface Props {
 }
 
 const {
-	meta: { articleDate, description = siteConfig.description, ogImage, title },
+	meta,
+	meta: { description = siteConfig.description, ogImage, title },
 } = Astro.props;
 ---
 
 <html class="scroll-smooth" lang={siteConfig.lang}>
 	<head>
-		<BaseHead articleDate={articleDate} description={description} ogImage={ogImage} title={title} />
+		<BaseHead {...meta} description={description} ogImage={ogImage} title={title} />
 		<ThemeProvider />
 	</head>
 	<body
@@ -35,15 +36,7 @@ const {
 				"prefetch": [
 					{
 						"where": {
-							"href_matches": "/*"
-						},
-						"eagerness": "immediate"
-					}
-				],
-				"prerender": [
-					{
-						"where": {
-							"href_matches": "/*"
+							"href_matches": ["/posts/*", "/notes/*", "/tags/*"]
 						},
 						"eagerness": "moderate"
 					}

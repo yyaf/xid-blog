@@ -25,6 +25,7 @@ export const siteConfig: SiteConfig = {
 		options: {
 			day: "numeric",
 			month: "short",
+			timeZone: "Asia/Shanghai",
 			year: "numeric",
 		},
 	},

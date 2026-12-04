@@ -18,17 +18,20 @@ export interface PaginationLink {
 }
 
 export interface SiteMeta {
-	articleDate?: string | undefined;
 	description?: string;
 	ogImage?: string | undefined;
+	ogImageHeight?: number | undefined;
+	ogImageWidth?: number | undefined;
+	modifiedDate?: string | undefined;
+	publishedDate?: string | undefined;
 	title: string;
 }
 
 /** Webmentions */
 export interface WebmentionsFeed {
 	children: WebmentionsChildren[];
-	name: string;
-	type: string;
+	name?: string;
+	type?: string;
 }
 
 export interface WebmentionsCache {
@@ -38,37 +41,37 @@ export interface WebmentionsCache {
 
 export interface WebmentionsChildren {
 	author: Author | null;
-	content?: Content | null;
-	"mention-of": string;
+	content?: Content | null | undefined;
+	"mention-of"?: string | undefined;
 	name?: null | string;
 	photo?: null | string[];
 	published?: null | string;
 	rels?: Rels | null;
 	summary?: Summary | null;
 	syndication?: null | string[];
-	type: string;
-	url: string;
+	type?: string | undefined;
+	url?: string | undefined;
 	"wm-id": number;
-	"wm-private": boolean;
+	"wm-private"?: boolean | undefined;
 	"wm-property": string;
-	"wm-protocol": string;
-	"wm-received": string;
-	"wm-source": string;
+	"wm-protocol"?: string | undefined;
+	"wm-received"?: string | undefined;
+	"wm-source"?: string | undefined;
 	"wm-target": string;
 }
 
 export interface Author {
-	name: string;
-	photo: string;
-	type: string;
-	url: string;
+	name?: string | undefined;
+	photo?: string | undefined;
+	type?: string | undefined;
+	url?: string | undefined;
 }
 
 export interface Content {
-	"content-type": string;
-	html: string;
-	text: string;
-	value: string;
+	"content-type"?: string | undefined;
+	html?: string | undefined;
+	text?: string | undefined;
+	value?: string | undefined;
 }
 
 export interface Rels {
@@ -81,3 +84,5 @@ export interface Summary {
 }
 
 export type AdmonitionType = "tip" | "note" | "important" | "caution" | "warning";
+
+export type IconName = "mdi:chevron-right" | "mdi:github" | "mdi:open-in-new" | "mdi:rss";

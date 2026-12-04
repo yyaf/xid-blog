@@ -1,5 +1,8 @@
 overrides:
-  sharp: ^0.34.5
+  esbuild: ^0.28.1
+  katex: ^0.19.1
+  postcss-selector-parser: ^6.1.5
+  sharp: ^0.35.6
 allowBuilds:
   "@biomejs/biome": true
   "@tailwindcss/oxide": true

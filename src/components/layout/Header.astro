@@ -38,8 +38,8 @@ import { siteConfig } from "../../site.config";
 	<ThemeToggle />
 	<mobile-button>
 		<button
+			aria-controls="navigation-menu"
 			aria-expanded="false"
-			aria-haspopup="menu"
 			class="group relative ms-4 h-7 w-7 sm:invisible sm:hidden"
 			id="toggle-navigation-menu"
 			type="button"
@@ -62,7 +62,6 @@ import { siteConfig } from "../../site.config";
 			<svg
 				aria-hidden="true"
 				class="text-accent absolute start-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 scale-0 opacity-0 transition-all group-aria-expanded:scale-100 group-aria-expanded:opacity-100"
-				class="text-accent"
 				fill="none"
 				focusable="false"
 				id="cross-svg"
@@ -85,22 +84,44 @@ import { siteConfig } from "../../site.config";
 </style>
 
 <script>
-	import { toggleClass } from "@/utils/domElement";
-
 	class MobileNavBtn extends HTMLElement {
 		#menuOpen: boolean = false;
+		#headerEl: HTMLElement | null = null;
+		#buttonEl: HTMLButtonElement | null = null;
+		#labelEl: HTMLElement | null = null;
 
 		connectedCallback() {
-			const headerEl = document.getElementById("main-header")!;
-			const mobileButtonEl = this.querySelector<HTMLButtonElement>("button");
+			this.#headerEl = document.getElementById("main-header");
+			this.#buttonEl = this.querySelector("button");
+			this.#labelEl = this.#buttonEl?.querySelector(".sr-only") ?? null;
+			this.#buttonEl?.addEventListener("click", this.#toggle);
+			document.addEventListener("keydown", this.#handleKeydown);
+			this.querySelector("nav")?.addEventListener("click", this.#close);
+		}
 
-			mobileButtonEl?.addEventListener("click", () => {
-				if (headerEl) toggleClass(headerEl, "menu-open");
-				this.#menuOpen = !this.#menuOpen;
-				mobileButtonEl.setAttribute("aria-expanded", this.#menuOpen.toString());
-			});
+		disconnectedCallback() {
+			this.#buttonEl?.removeEventListener("click", this.#toggle);
+			document.removeEventListener("keydown", this.#handleKeydown);
+		}
+
+		#toggle = () => this.#setOpen(!this.#menuOpen);
+
+		#close = () => this.#setOpen(false);
+
+		#handleKeydown = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && this.#menuOpen) {
+				this.#setOpen(false);
+				this.#buttonEl?.focus();
+			}
+		};
+
+		#setOpen(open: boolean) {
+			this.#menuOpen = open;
+			this.#headerEl?.classList.toggle("menu-open", open);
+			this.#buttonEl?.setAttribute("aria-expanded", open.toString());
+			if (this.#labelEl) this.#labelEl.textContent = open ? "关闭菜单" : "打开菜单";
 		}
 	}
 
-	customElements.define("mobile-button", MobileNavBtn);
+	if (!customElements.get("mobile-button")) customElements.define("mobile-button", MobileNavBtn);
 </script>

@@ -6,12 +6,26 @@ import "@/styles/global.css";
 
 type Props = SiteMeta;
 
-const { articleDate, description, ogImage, title } = Astro.props;
+const { description, modifiedDate, ogImage, ogImageHeight, ogImageWidth, publishedDate, title } =
+	Astro.props;
 
 const titleSeparator = "•";
 const siteTitle = `${title} ${titleSeparator} ${siteConfig.title}`;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const socialImageURL = new URL(ogImage ? ogImage : "/social-card.png", Astro.url).href;
+const socialImageAlt = `${title} - ${siteConfig.title}`;
+const isArticle = Boolean(publishedDate);
+const structuredData = {
+	"@context": "https://schema.org",
+	"@type": isArticle ? "BlogPosting" : "WebSite",
+	author: { "@type": "Person", name: siteConfig.author },
+	description,
+	...(isArticle && { dateModified: modifiedDate ?? publishedDate, datePublished: publishedDate }),
+	image: socialImageURL,
+	...(isArticle
+		? { headline: title, mainEntityOfPage: canonicalURL.href }
+		: { name: siteConfig.title, url: siteConfig.url }),
+};
 ---
 
 <meta charset="utf-8" />
@@ -19,18 +33,10 @@ const socialImageURL = new URL(ogImage ? ogImage : "/social-card.png", Astro.url
 <title>{siteTitle}</title>
 
 {/* Icons */}
-<link href="/icon-w.svg" rel="icon" type="image/svg+xml" />
-{
-	import.meta.env.PROD && (
-		<>
-			{/* Favicon & Apple Icon, Generated at build */}
-			<link rel="icon" href="/favicon-32x32.png" type="image/png" />
-			<link href="/icons/apple-touch-icon.png" rel="apple-touch-icon" />
-			{/* Manifest */}
-			<link href="/manifest.webmanifest" rel="manifest" />
-		</>
-	)
-}
+<link href="/icon.svg" media="(prefers-color-scheme: light)" rel="icon" type="image/svg+xml" />
+<link href="/icon-w.svg" media="(prefers-color-scheme: dark)" rel="icon" type="image/svg+xml" />
+<link href="/icons/apple-touch-icon.png" rel="apple-touch-icon" />
+<link href="/manifest.webmanifest" rel="manifest" />
 
 {/* Canonical URL */}
 <link href={canonicalURL} rel="canonical" />
@@ -41,30 +47,37 @@ const socialImageURL = new URL(ogImage ? ogImage : "/social-card.png", Astro.url
 <meta content={siteConfig.author} name="author" />
 
 {/* Open Graph / Facebook */}
-<meta content={articleDate ? "article" : "website"} property="og:type" />
+<meta content={isArticle ? "article" : "website"} property="og:type" />
 <meta content={title} property="og:title" />
 <meta content={description} property="og:description" />
 <meta content={canonicalURL} property="og:url" />
 <meta content={siteConfig.title} property="og:site_name" />
 <meta content={siteConfig.ogLocale} property="og:locale" />
 <meta content={socialImageURL} property="og:image" />
-<meta content="1200" property="og:image:width" />
-<meta content="630" property="og:image:height" />
+<meta content={socialImageAlt} property="og:image:alt" />
+{(ogImageWidth ?? (!ogImage ? 1200 : undefined)) && (
+	<meta content={String(ogImageWidth ?? 1200)} property="og:image:width" />
+)}
+{(ogImageHeight ?? (!ogImage ? 630 : undefined)) && (
+	<meta content={String(ogImageHeight ?? 630)} property="og:image:height" />
+)}
 {
-	articleDate && (
+	isArticle && (
 		<>
 			<meta content={siteConfig.author} property="article:author" />
-			<meta content={articleDate} property="article:published_time" />
+			<meta content={publishedDate} property="article:published_time" />
+			{modifiedDate && <meta content={modifiedDate} property="article:modified_time" />}
 		</>
 	)
 }
 
 {/* Twitter */}
-<meta content="summary_large_image" property="twitter:card" />
-<meta content={canonicalURL} property="twitter:url" />
-<meta content={title} property="twitter:title" />
-<meta content={description} property="twitter:description" />
-<meta content={socialImageURL} property="twitter:image" />
+<meta content="summary_large_image" name="twitter:card" />
+<meta content={canonicalURL} name="twitter:url" />
+<meta content={title} name="twitter:title" />
+<meta content={description} name="twitter:description" />
+<meta content={socialImageURL} name="twitter:image" />
+<meta content={socialImageAlt} name="twitter:image:alt" />
 
 {/* Sitemap */}
 <link href="/sitemap-index.xml" rel="sitemap" />
@@ -84,3 +97,7 @@ const socialImageURL = new URL(ogImage ? ogImage : "/social-card.png", Astro.url
 }
 
 <meta content={Astro.generator} name="generator" />
+<script
+	type="application/ld+json"
+	set:html={JSON.stringify(structuredData).replaceAll("<", "\\u003c")}
+/>

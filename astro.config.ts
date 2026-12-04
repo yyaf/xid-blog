@@ -1,107 +1,64 @@
 import fs from "node:fs";
-import { rehypeHeadingIds } from "@astrojs/markdown-remark";
+import { rehypeHeadingIds, unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import tailwind from "@tailwindcss/vite";
 import { defineConfig, envField } from "astro/config";
 import expressiveCode from "astro-expressive-code";
-import icon from "astro-icon";
-import robotsTxt from "astro-robots-txt";
-import webmanifest from "astro-webmanifest";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeExternalLinks from "rehype-external-links";
+import rehypeKatex from "rehype-katex";
 import rehypeUnwrapImages from "rehype-unwrap-images";
 import remarkDirective from "remark-directive"; /* Handle ::: directives as nodes */
+import remarkMath from "remark-math";
+import rehypePixelated from "./src/plugins/rehype-pixelated";
+import { rehypeTitleFigure } from "./src/plugins/rehype-title-figure";
 import { remarkAdmonitions } from "./src/plugins/remark-admonitions";
+import remarkGemoji from "./src/plugins/remark-gemoji";
 import { remarkGithubCard } from "./src/plugins/remark-github-card";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time";
-import remarkGemoji from "./src/plugins/remark-gemoji";
 import remarkUnknownDirectives from "./src/plugins/remark-unknown-directives";
-import { rehypeTitleFigure } from "./src/plugins/rehype-title-figure";
-import rehypePixelated from "./src/plugins/rehype-pixelated";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
 import { expressiveCodeOptions, siteConfig } from "./src/site.config";
 
 // https://astro.build/config
 export default defineConfig({
 	site: siteConfig.url,
-	image: {
-		domains: ["webmention.io"],
-	},
-	integrations: [
-		expressiveCode(expressiveCodeOptions),
-		icon(),
-		sitemap(),
-		mdx(),
-		robotsTxt(),
-		webmanifest({
-			// See: https://github.com/alextim/astro-lib/blob/main/packages/astro-webmanifest/README.md
-			name: siteConfig.title,
-			description: siteConfig.description,
-			lang: siteConfig.lang,
-			icon: "public/icon-w.svg", // the source for generating favicon & icons
-			icons: [
-				{
-					src: "icons/apple-touch-icon.png", // used in src/components/BaseHead.astro L:26
-					sizes: "180x180",
-					type: "image/png",
-				},
-				{
-					src: "icons/icon-192.png",
-					sizes: "192x192",
-					type: "image/png",
-				},
-				{
-					src: "icons/icon-512.png",
-					sizes: "512x512",
-					type: "image/png",
-				},
+	integrations: [expressiveCode(expressiveCodeOptions), sitemap(), mdx()],
+	markdown: {
+		processor: unified({
+			rehypePlugins: [
+				rehypeHeadingIds,
+				[rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["not-prose"] } }],
+				rehypeTitleFigure,
+				[
+					rehypeExternalLinks,
+					{
+						rel: ["noreferrer", "noopener"],
+						target: "_blank",
+					},
+				],
+				rehypeUnwrapImages,
+				rehypePixelated,
+				rehypeKatex,
 			],
-			start_url: "/",
-			background_color: "#1d1f21",
-			theme_color: "#2bbc8a",
-			display: "standalone",
-			config: {
-				insertFaviconLinks: false,
-				insertThemeColorMeta: false,
-				insertManifestLink: false,
+			remarkPlugins: [
+				remarkReadingTime,
+				remarkDirective,
+				remarkGithubCard,
+				remarkAdmonitions,
+				remarkGemoji,
+				remarkUnknownDirectives,
+				remarkMath,
+			],
+			remarkRehype: {
+				footnoteLabelProperties: {
+					className: [""],
+				},
 			},
 		}),
-	],
-	markdown: {
-		rehypePlugins: [
-			rehypeHeadingIds,
-			[rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["not-prose"] } }],
-			rehypeTitleFigure,
-			[
-				rehypeExternalLinks,
-				{
-					rel: ["noreferrer", "noopener"],
-					target: "_blank",
-				},
-			],
-			rehypeUnwrapImages,
-			rehypePixelated,
-			rehypeKatex,
-		],
-		remarkPlugins: [
-			remarkReadingTime,
-			remarkDirective,
-			remarkGithubCard,
-			remarkAdmonitions,
-			remarkGemoji,
-			remarkUnknownDirectives,
-			remarkMath,
-		],
-		remarkRehype: {
-			footnoteLabelProperties: {
-				className: [""],
-			},
-		},
 	},
 	vite: {
-		plugins: [tailwind(), rawFonts([".ttf", ".woff"])],
+		plugins: [tailwind(), rawFonts([".ttf", ".woff", ".woff2"])],
 	},
 	env: {
 		schema: {

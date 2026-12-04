@@ -2,12 +2,15 @@
 <script is:inline>
 	const lightModePref = window.matchMedia("(prefers-color-scheme: light)");
 
-	function getUserPref() {
-		const storedTheme = typeof localStorage !== "undefined" && localStorage.getItem("theme");
-		return storedTheme || (lightModePref.matches ? "light" : "dark");
+	function getStoredTheme() {
+		return typeof localStorage !== "undefined" ? localStorage.getItem("theme") : null;
 	}
 
-	function setTheme(newTheme) {
+	function getSystemTheme() {
+		return lightModePref.matches ? "light" : "dark";
+	}
+
+	function setTheme(newTheme, persist = true) {
 		if (newTheme !== "light" && newTheme !== "dark") {
 			return console.warn(
 				`Invalid theme value '${newTheme}' received. Expected 'light' or 'dark'.`,
@@ -23,18 +26,19 @@
 
 		root.setAttribute("data-theme", newTheme);
 
-		if (typeof localStorage !== "undefined") {
+		if (persist && typeof localStorage !== "undefined") {
 			localStorage.setItem("theme", newTheme);
 		}
 	}
 
-	// initial setup
-	setTheme(getUserPref());
+	const storedTheme = getStoredTheme();
+	setTheme(storedTheme || getSystemTheme(), Boolean(storedTheme));
 
 	// listen for pageshow event, browser restored page from bfcache
 	window.addEventListener("pageshow", (e) => {
 		if (e.persisted) {
-			setTheme(getUserPref());
+			const currentStoredTheme = getStoredTheme();
+			setTheme(currentStoredTheme || getSystemTheme(), false);
 		}
 	});
 
@@ -43,6 +47,13 @@
 		setTheme(e.detail.theme);
 	});
 
-	// listen for prefers-color-scheme change.
-	lightModePref.addEventListener("change", (e) => setTheme(e.matches ? "light" : "dark"));
+	lightModePref.addEventListener("change", () => {
+		if (!getStoredTheme()) setTheme(getSystemTheme(), false);
+	});
+
+	window.addEventListener("storage", (event) => {
+		if (event.key === "theme" && (event.newValue === "light" || event.newValue === "dark")) {
+			setTheme(event.newValue, false);
+		}
+	});
 </script>

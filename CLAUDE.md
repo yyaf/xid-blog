@@ -5,19 +5,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-pnpm install          # Install dependencies (requires pnpm)
+pnpm install          # Install dependencies (requires Node.js 24 and pnpm 11)
 pnpm dev              # Dev server at http://localhost:4321
 pnpm build            # Production build to dist/
 pnpm postbuild        # Pagefind search index (run after build)
 pnpm preview          # Preview production build locally
-pnpm check            # Type-check with astro check + biome lint
-pnpm lint             # Auto-fix lint issues with Biome
-pnpm format           # Format with Prettier
+pnpm check            # Astro types, Biome checks, and OG font coverage
+pnpm test             # Node unit tests
+pnpm lint             # Check formatting and lint rules
+pnpm lint:fix         # Apply Biome fixes
+pnpm format           # Format supported source/config files with Biome
+pnpm assets:generate  # Regenerate PWA icons and the default social card
+pnpm assets:og-font   # Regenerate the Chinese OG font subset from content titles
 ```
 
 ## Architecture
 
-This is a static blog built on **Astro 6** with the **astro-theme-cactus** theme (minimal blog with dark/light toggle). Custom domain: `xid.pp.ua`. Deployed to GitHub Pages via `withastro/action@v3`.
+This is a static blog built on **Astro 7** and the **astro-theme-cactus** design (minimal blog with dark/light toggle). Custom domain: `xid.pp.ua`. Deployed to GitHub Pages via `withastro/action@v3`. The repository CI runs types, Biome checks, unit tests, a production build, and generated-link checks.
 
 ### Content Collections (`src/content.config.ts`)
 
@@ -39,7 +43,9 @@ Tags are auto-lowercased and deduplicated. `draft: true` posts are excluded from
 ### Key Config Files
 
 - **`src/site.config.ts`** — Exports `siteConfig` (url, title, author, lang/ogLocale, date options), `menuLinks` (nav items), `expressiveCodeOptions` (dracula + github-light themes).
-- **`astro.config.ts`** — Integrations: Expressive Code, astro-icon, sitemap, MDX, astro-robots-txt, astro-webmanifest. Custom `rawFonts` Vite plugin inlines `.ttf`/`.woff` as base64.
+- **`astro.config.ts`** — Integrations: Expressive Code, sitemap and MDX. Markdown uses the Astro 7 `unified()` processor. A custom `rawFonts` Vite plugin inlines `.ttf`/`.woff`/`.woff2` assets for server-side OG rendering.
+- **`src/components/Icon.astro`** — Local SVG icon set used instead of `astro-icon`.
+- **`src/pages/robots.txt.ts`** and **`src/pages/manifest.webmanifest.ts`** — Generated without external integrations.
 - **`tailwind.config.ts`** — `@tailwindcss/typography` plugin with prose overrides for code, blockquote, tables, admonitions, github-cards.
 
 ### Custom Remark/Rehype Plugins (`src/plugins/`)
@@ -65,11 +71,15 @@ Order matters — they run sequentially in `astro.config.ts`:
 
 ### Search (Pagefind)
 
-`Search.astro` component uses `@pagefind/default-ui`. Search index is built via `pnpm postbuild` (runs `pagefind --site dist`). Only pages with `data-pagefind-body` attribute are indexed. Search only works in production builds.
+`Search.astro` uses `@pagefind/component-ui`. The index is built by the `postbuild` lifecycle script after `pnpm build`. Only pages with a `data-pagefind-body` attribute are indexed; listing previews must omit that attribute entirely. Search only works in production builds.
 
 ### OG Images
 
-Generated at build time via Satori in `src/pages/og-image/[...slug].png.ts`. Template in `_ogMarkup.ts`. Assets cached aggressively (`max-age=31536000`). Posts can override with `ogImage` frontmatter field.
+Generated at build time via Satori in `src/pages/og-image/[...slug].png.ts`. The template is in `_ogMarkup.ts`, and a generated Noto Sans SC subset supplies Chinese glyphs. Run `pnpm assets:og-font` after introducing a title with unseen characters; `pnpm check` verifies coverage. Posts can override with the `ogImage` frontmatter field.
+
+### Webmentions
+
+Webmentions are fetched at build time when `WEBMENTION_API_KEY` is configured. `.cache/webmentions.json` stores an incremental cache and is restored by GitHub Actions. Missing credentials or API failures cause a safe fallback to cached data.
 
 ### Theme System
 
@@ -77,4 +87,4 @@ Dark/light toggle via `ThemeProvider.astro` (inline script sets `data-theme` on 
 
 ### Deployment (`.github/workflows/deploy.yml`)
 
-Triggered on push to `main`. Uses `withastro/action@v3` (auto-detects pnpm) → `actions/deploy-pages@v4`. CNAME file at `public/CNAME` sets the custom domain.
+Triggered on push to `main`. Uses Node 24, restores the Webmention cache, then runs `withastro/action@v3` → `actions/deploy-pages@v4`. `public/CNAME` sets the custom domain. Pull requests run the separate CI workflow.

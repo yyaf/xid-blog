@@ -1,6 +1,5 @@
 ---
-import { Image } from "astro:assets";
-import { Icon } from "astro-icon/components";
+import Icon from "@/components/Icon.astro";
 import type { WebmentionsChildren } from "@/types";
 
 interface Props {
@@ -25,8 +24,8 @@ const comments = mentions.filter(
 			<ul class="divide-global-text/20 mt-0 divide-y ps-0" role="list">
 				{comments.map((mention) => (
 					<li class="p-comment h-cite my-0 flex items-start gap-x-5 py-5">
-						{mention.author?.photo && mention.author.photo !== "" ? (
-							mention.author.url && mention.author.url !== "" ? (
+						{mention.author?.photo ? (
+							mention.author.url ? (
 								<a
 									class="u-author not-prose ring-global-text hover:ring-link focus-visible:ring-link shrink-0 overflow-hidden rounded-full ring-2 hover:ring-4 focus-visible:ring-4"
 									href={mention.author.url}
@@ -34,20 +33,24 @@ const comments = mentions.filter(
 									target="_blank"
 									title={mention.author.name}
 								>
-									<Image
-										alt={mention.author?.name}
+									<img
+										alt={mention.author.name ?? "评论者头像"}
 										class="u-photo my-0 h-12 w-12"
 										height={48}
+										loading="lazy"
+										referrerpolicy="no-referrer"
 										src={mention.author?.photo}
 										width={48}
 									/>
 								</a>
 							) : (
-								<Image
-									alt={mention.author?.name}
+								<img
+									alt={mention.author.name ?? "评论者头像"}
 									class="u-photo my-0 h-12 w-12 rounded-full"
 									height={48}
-									src={mention.author?.photo}
+									loading="lazy"
+									referrerpolicy="no-referrer"
+									src={mention.author.photo}
 									width={48}
 								/>
 							)
@@ -55,25 +58,21 @@ const comments = mentions.filter(
 						<div class="flex-auto">
 							<div class="p-author h-card flex items-center justify-between gap-x-2">
 								<p class="p-name text-accent-2 my-0 line-clamp-1 font-semibold">
-									{mention.author?.name}
+									{mention.author?.name ?? "匿名访客"}
 								</p>
-								<a
-									aria-labelledby="cmt-source"
-									class="u-url not-prose hover:text-link"
-									href={mention.url}
-									rel="noreferrer"
-									target="_blank"
-								>
-									<span class="hidden" id="cmt-source">
-										查看回应来源
-									</span>
-									<Icon
-										aria-hidden="true"
-										class="h-5 w-5"
-										focusable="false"
-										name="mdi:open-in-new"
-									/>
-								</a>
+								{
+									mention.url && (
+										<a
+											aria-label="查看回应来源"
+											class="u-url not-prose hover:text-link"
+											href={mention.url}
+											rel="noopener noreferrer"
+											target="_blank"
+										>
+											<Icon class="h-5 w-5" name="mdi:open-in-new" />
+										</a>
+									)
+								}
 							</div>
 							<p class="comment-content mt-1 mb-0 [word-break:break-word] whitespace-pre-wrap">
 								{mention.content?.text}

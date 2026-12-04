@@ -1,115 +1,146 @@
 import { WEBMENTION_API_KEY } from "astro:env/server";
-import * as fs from "node:fs";
-import type { WebmentionsCache, WebmentionsChildren, WebmentionsFeed } from "@/types";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { z } from "astro/zod";
+import type { WebmentionsCache, WebmentionsChildren, WebmentionsFeed } from "../types";
+import { buildWebmentionsUrl, filterWebmentions, safeHttpUrl } from "./webmentions-core";
 
 const DOMAIN = import.meta.env.SITE;
-const CACHE_DIR = ".data";
-const filePath = `${CACHE_DIR}/webmentions.json`;
-const validWebmentionTypes = ["like-of", "mention-of", "in-reply-to"];
+const CACHE_DIR = path.resolve(".cache");
+const cachePath = path.join(CACHE_DIR, "webmentions.json");
 
-const hostName = new URL(DOMAIN).hostname;
+const mentionSchema = z.looseObject({
+	author: z
+		.object({
+			name: z.string().optional(),
+			photo: z.string().optional(),
+			type: z.string().optional(),
+			url: z.string().optional(),
+		})
+		.nullable()
+		.optional(),
+	content: z.looseObject({ text: z.string().optional() }).nullable().optional(),
+	url: z.string().optional(),
+	"wm-id": z.number(),
+	"wm-private": z.boolean().optional(),
+	"wm-property": z.string(),
+	"wm-target": z.string(),
+});
 
-// Calls webmention.io api.
+const feedSchema = z.looseObject({ children: z.array(mentionSchema) });
+const cacheSchema = z.looseObject({
+	children: z.array(mentionSchema),
+	lastFetched: z.string().nullable(),
+});
+
+function normalizeMention(mention: z.infer<typeof mentionSchema>): WebmentionsChildren {
+	return {
+		...mention,
+		author: mention.author
+			? {
+					...mention.author,
+					photo: safeHttpUrl(mention.author.photo),
+					url: safeHttpUrl(mention.author.url),
+				}
+			: null,
+		url: safeHttpUrl(mention.url),
+	};
+}
+
 async function fetchWebmentions(timeFrom: string | null, perPage = 1000) {
 	if (!DOMAIN) {
-		console.warn("No domain specified. Please set in astro.config.ts");
+		console.warn("No site URL configured; skipping Webmentions.");
 		return null;
 	}
 
 	if (!WEBMENTION_API_KEY) {
-		console.warn("No webmention api token specified in .env");
+		console.warn("No Webmention API token configured; skipping Webmentions.");
 		return null;
 	}
 
-	let url = `https://webmention.io/api/mentions.jf2?domain=${hostName}&token=${WEBMENTION_API_KEY}&sort-dir=up&per-page=${perPage}`;
+	try {
+		const url = buildWebmentionsUrl(DOMAIN, WEBMENTION_API_KEY, timeFrom, perPage);
+		const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+		if (!response.ok) {
+			console.warn(`Webmention API returned HTTP ${response.status}.`);
+			return null;
+		}
 
-	if (timeFrom) url += `&since${timeFrom}`;
+		const parsed = feedSchema.safeParse(await response.json());
+		if (!parsed.success) {
+			console.warn("Webmention API returned an invalid response.");
+			return null;
+		}
 
-	const res = await fetch(url);
-
-	if (res.ok) {
-		const data = (await res.json()) as WebmentionsFeed;
-		return data;
+		return {
+			...parsed.data,
+			children: parsed.data.children.map(normalizeMention),
+		} satisfies WebmentionsFeed;
+	} catch (error) {
+		console.warn("Unable to fetch Webmentions; using the local cache.", error);
+		return null;
 	}
-
-	return null;
 }
 
-// Merge cached entries [a] with fresh webmentions [b], merge by wm-id
 function mergeWebmentions(a: WebmentionsCache, b: WebmentionsFeed): WebmentionsChildren[] {
 	return Array.from(
 		[...a.children, ...b.children]
-			.reduce((map, obj) => map.set(obj["wm-id"], obj), new Map())
+			.reduce((map, mention) => map.set(mention["wm-id"], mention), new Map())
 			.values(),
+	).sort((aMention, bMention) =>
+		(bMention["wm-received"] ?? "").localeCompare(aMention["wm-received"] ?? ""),
 	);
 }
 
-// filter out WebmentionChildren
-export function filterWebmentions(webmentions: WebmentionsChildren[]) {
-	return webmentions.filter((webmention) => {
-		// make sure the mention has a property so we can sort them later
-		if (!validWebmentionTypes.includes(webmention["wm-property"])) return false;
+async function writeToCache(data: WebmentionsCache) {
+	await fs.mkdir(CACHE_DIR, { recursive: true });
+	const temporaryPath = `${cachePath}.${process.pid}.tmp`;
+	try {
+		await fs.writeFile(temporaryPath, JSON.stringify(data, null, 2), "utf8");
+		await fs.rm(cachePath, { force: true });
+		await fs.rename(temporaryPath, cachePath);
+	} finally {
+		await fs.rm(temporaryPath, { force: true });
+	}
+}
 
-		// make sure 'mention-of' or 'in-reply-to' has text content.
-		if (webmention["wm-property"] === "mention-of" || webmention["wm-property"] === "in-reply-to") {
-			return webmention.content && webmention.content.text !== "";
+async function getFromCache(): Promise<WebmentionsCache> {
+	try {
+		const parsed = cacheSchema.safeParse(JSON.parse(await fs.readFile(cachePath, "utf8")));
+		if (parsed.success) {
+			return {
+				...parsed.data,
+				children: parsed.data.children.map(normalizeMention),
+			};
 		}
-
-		return true;
-	});
-}
-
-// save combined webmentions in cache file
-function writeToCache(data: WebmentionsCache) {
-	const fileContent = JSON.stringify(data, null, 2);
-
-	// create cache folder if it doesn't exist already
-	if (!fs.existsSync(CACHE_DIR)) {
-		fs.mkdirSync(CACHE_DIR);
+	} catch {
+		// A missing or invalid cache is treated as empty.
 	}
 
-	// write data to cache json file
-	fs.writeFile(filePath, fileContent, (err) => {
-		if (err) throw err;
-		console.log(`Webmentions saved to ${filePath}`);
-	});
-}
-
-function getFromCache(): WebmentionsCache {
-	if (fs.existsSync(filePath)) {
-		const data = fs.readFileSync(filePath, "utf-8");
-		return JSON.parse(data);
-	}
-	// no cache found
-	return {
-		lastFetched: null,
-		children: [],
-	};
+	return { lastFetched: null, children: [] };
 }
 
 async function getAndCacheWebmentions() {
-	const cache = getFromCache();
-	const mentions = await fetchWebmentions(cache.lastFetched);
+	const cache = await getFromCache();
+	const feed = await fetchWebmentions(cache.lastFetched);
+	if (!feed) return cache;
 
-	if (mentions) {
-		mentions.children = filterWebmentions(mentions.children);
-		const webmentions: WebmentionsCache = {
-			lastFetched: new Date().toISOString(),
-			// Make sure the first arg is the cache
-			children: mergeWebmentions(cache, mentions),
-		};
+	const webmentions: WebmentionsCache = {
+		lastFetched: new Date().toISOString(),
+		children: mergeWebmentions(cache, {
+			...feed,
+			children: filterWebmentions(feed.children),
+		}),
+	};
 
-		writeToCache(webmentions);
-		return webmentions;
-	}
-
-	return cache;
+	await writeToCache(webmentions);
+	return webmentions;
 }
 
-let webMentions: WebmentionsCache;
+let webmentionsPromise: Promise<WebmentionsCache> | undefined;
 
 export async function getWebmentionsForUrl(url: string) {
-	if (!webMentions) webMentions = await getAndCacheWebmentions();
-
-	return webMentions.children.filter((entry) => entry["wm-target"] === url);
+	webmentionsPromise ??= getAndCacheWebmentions();
+	const webmentions = await webmentionsPromise;
+	return webmentions.children.filter((entry) => entry["wm-target"] === url);
 }

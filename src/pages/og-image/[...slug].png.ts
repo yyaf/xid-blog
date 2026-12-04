@@ -1,6 +1,7 @@
 import type { APIContext, InferGetStaticPropsType } from "astro";
 import satori, { type SatoriOptions } from "satori";
 import sharp from "sharp";
+import NotoSansSC from "@/assets/noto-sans-sc-og.woff2";
 import RobotoMonoBold from "@/assets/roboto-mono-700.ttf";
 import RobotoMono from "@/assets/roboto-mono-regular.ttf";
 import { getAllPosts } from "@/data/post";
@@ -20,6 +21,18 @@ const ogOptions: SatoriOptions = {
 		{
 			data: Buffer.from(RobotoMonoBold),
 			name: "Roboto Mono",
+			style: "normal",
+			weight: 700,
+		},
+		{
+			data: Buffer.from(NotoSansSC),
+			name: "Noto Sans SC",
+			style: "normal",
+			weight: 400,
+		},
+		{
+			data: Buffer.from(NotoSansSC),
+			name: "Noto Sans SC",
 			style: "normal",
 			weight: 700,
 		},

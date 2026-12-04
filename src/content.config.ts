@@ -7,6 +7,10 @@ function removeDupsAndLowerCase(array: string[]) {
 }
 
 const titleSchema = z.string().max(60);
+const dateSchema = z
+	.union([z.string(), z.date()])
+	.transform((value) => new Date(value))
+	.refine((date) => !Number.isNaN(date.getTime()), "Invalid date");
 
 const baseSchema = z.object({
 	title: titleSchema,
@@ -16,7 +20,7 @@ const post = defineCollection({
 	loader: glob({ base: "./src/content/post", pattern: "**/*.{md,mdx}" }),
 	schema: ({ image }) =>
 		baseSchema.extend({
-			description: z.string(),
+			description: z.string().min(1),
 			coverImage: z
 				.object({
 					alt: z.string(),
@@ -24,16 +28,10 @@ const post = defineCollection({
 				})
 				.optional(),
 			draft: z.boolean().default(false),
-			ogImage: z.string().optional(),
+			ogImage: z.string().min(1).optional(),
 			tags: z.array(z.string()).default([]).transform(removeDupsAndLowerCase),
-			publishDate: z
-				.string()
-				.or(z.date())
-				.transform((val) => new Date(val)),
-			updatedDate: z
-				.string()
-				.optional()
-				.transform((str) => (str ? new Date(str) : undefined)),
+			publishDate: dateSchema,
+			updatedDate: dateSchema.optional(),
 			pinned: z.boolean().default(false),
 		}),
 });

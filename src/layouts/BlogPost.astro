@@ -14,16 +14,20 @@ interface Props {
 const { post } = Astro.props;
 const { ogImage, title, description, updatedDate, publishDate } = post.data;
 const socialImage = ogImage ?? `/og-image/${post.id}.png`;
-const articleDate = updatedDate?.toISOString() ?? publishDate.toISOString();
+const publishedDate = publishDate.toISOString();
+const modifiedDate = updatedDate?.toISOString();
 const { headings, remarkPluginFrontmatter } = await render(post);
 const readingTime: string = remarkPluginFrontmatter.readingTime;
 ---
 
 <BaseLayout
 	meta={{
-		articleDate,
 		description,
 		ogImage: socialImage,
+		ogImageHeight: ogImage ? undefined : 630,
+		ogImageWidth: ogImage ? undefined : 1200,
+		modifiedDate,
+		publishedDate,
 		title,
 	}}
 >
@@ -35,7 +39,7 @@ const readingTime: string = remarkPluginFrontmatter.readingTime;
 				class="prose prose-sm prose-headings:font-semibold prose-headings:text-accent-2 prose-headings:before:absolute prose-headings:before:-ms-4 prose-headings:before:text-muted prose-headings:hover:before:text-accent sm:prose-headings:before:content-['#'] sm:prose-th:before:content-none"
 			>
 				<slot />
-				<WebMentions />
+				<div data-pagefind-ignore><WebMentions /></div>
 			</div>
 		</div>
 	</article>
@@ -44,7 +48,7 @@ const readingTime: string = remarkPluginFrontmatter.readingTime;
 		data-show="false"
 		id="to-top-btn"
 	>
-		<span class="sr-only">Back to top</span>
+		<span class="sr-only">回到顶部</span>
 		<svg
 			aria-hidden="true"
 			class="h-6 w-6"

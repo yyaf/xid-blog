@@ -9,7 +9,12 @@
 			"!**/.vercel",
 			"!**/.netlify",
 			"!**/.vscode",
-			"!**/.astro"
+			"!**/.astro",
+			"!**/*.svg",
+			"!**/*.md",
+			"!**/*.mdx",
+			"!**/*.yml",
+			"!**/*.yaml"
 		]
 	},
 	"formatter": {
@@ -30,7 +35,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"a11y": {
 				"noSvgWithoutTitle": "off"
 			},

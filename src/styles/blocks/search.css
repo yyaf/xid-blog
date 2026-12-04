@@ -50,6 +50,10 @@ dialog.pf-modal::backdrop {
 .pf-modal-body {
 	--pf-hover: var(--color-global-bg);
 
+	.pf-heading-link {
+		align-self: flex-start;
+	}
+
 	.pf-result-link,
 	.pf-heading-link {
 		background-size: 100% 6px;
@@ -71,10 +75,6 @@ dialog.pf-modal::backdrop {
 				var(--color-link)
 			);
 		}
-	}
-
-	.pf-heading-link {
-		align-self: flex-start;
 	}
 
 	.pf-heading-excerpt {

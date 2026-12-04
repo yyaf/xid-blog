@@ -19,5 +19,5 @@ export function h(el: string, attrs: Properties = {}, children: any[] = []): P {
 		children,
 		data: { hName: tagName, hProperties: properties },
 		type: "paragraph",
-	};
+	} as P;
 }
